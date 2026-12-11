@@ -3,7 +3,14 @@ import uuid
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.db import models
 from django.db.models import Q
+from django.urls import reverse
 
+from team_finder.constants import (
+    USER_ABOUT_MAX_LENGTH,
+    USER_NAME_MAX_LENGTH,
+    USER_PHONE_MAX_LENGTH,
+    USER_SURNAME_MAX_LENGTH,
+)
 from team_finder.validators import validate_github_url
 
 from .managers import UserManager
@@ -14,14 +21,22 @@ class User(AbstractBaseUser, PermissionsMixin):
     email = models.EmailField(
         "Email",
         unique=True,
-        error_messages={"unique": "Пользователь с таким email уже существует."},
+        error_messages={
+            "unique": "Пользователь с таким email уже существует."
+        },
     )
-    name = models.CharField("Имя", max_length=124)
-    surname = models.CharField("Фамилия", max_length=124)
+    name = models.CharField("Имя", max_length=USER_NAME_MAX_LENGTH)
+    surname = models.CharField("Фамилия", max_length=USER_SURNAME_MAX_LENGTH)
     avatar = models.ImageField("Аватар", upload_to="avatars/", blank=True)
-    phone = models.CharField("Телефон", max_length=12, blank=True)
-    github_url = models.URLField("GitHub", blank=True, validators=[validate_github_url])
-    about = models.TextField("О себе", max_length=256, blank=True)
+    phone = models.CharField(
+        "Телефон", max_length=USER_PHONE_MAX_LENGTH, blank=True
+    )
+    github_url = models.URLField(
+        "GitHub", blank=True, validators=[validate_github_url]
+    )
+    about = models.TextField(
+        "О себе", max_length=USER_ABOUT_MAX_LENGTH, blank=True
+    )
     is_active = models.BooleanField("Активен", default=True)
     is_staff = models.BooleanField("Администратор", default=False)
     favorites = models.ManyToManyField(
@@ -50,10 +65,15 @@ class User(AbstractBaseUser, PermissionsMixin):
     def __str__(self):
         return f"{self.name} {self.surname} <{self.email}>"
 
+    def get_absolute_url(self):
+        return reverse("users:detail", kwargs={"user_id": self.pk})
+
     def save(self, *args, **kwargs):
         self.email = self.email.strip().lower()
         if not self.avatar:
             self.avatar.save(
-                f"avatar_{uuid.uuid4()}.png", generate_avatar(self.name), save=False
+                f"avatar_{uuid.uuid4()}.png",
+                generate_avatar(self.name),
+                save=False,
             )
         super().save(*args, **kwargs)

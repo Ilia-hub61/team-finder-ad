@@ -7,7 +7,13 @@ from team_finder.testing import TempMediaMixin
 from .models import User
 
 
-def make_user(email="a@example.com", name="Анна", surname="Иванова", password="pass12345", **kw):
+def make_user(
+    email="a@example.com",
+    name="Анна",
+    surname="Иванова",
+    password="pass12345",
+    **kw,
+):
     return User.objects.create_user(
         email=email, password=password, name=name, surname=surname, **kw
     )
@@ -21,7 +27,9 @@ class UserModelTests(TempMediaMixin, TestCase):
         self.assertTrue(user.avatar.storage.exists(user.avatar.name))
 
     def test_email_is_normalized(self):
-        self.assertEqual(make_user(email=" A@Example.COM ").email, "a@example.com")
+        self.assertEqual(
+            make_user(email=" A@Example.COM ").email, "a@example.com"
+        )
 
 
 class AuthTests(TempMediaMixin, TestCase):
@@ -56,17 +64,22 @@ class AuthTests(TempMediaMixin, TestCase):
 
     def test_login_ok_and_bad(self):
         make_user()
-        bad = self.client.post(reverse("users:login"), {"email": "a@example.com", "password": "x"})
+        bad = self.client.post(
+            reverse("users:login"), {"email": "a@example.com", "password": "x"}
+        )
         self.assertContains(bad, "Неверный имейл или пароль")
         ok = self.client.post(
-            reverse("users:login"), {"email": "a@example.com", "password": "pass12345"}
+            reverse("users:login"),
+            {"email": "a@example.com", "password": "pass12345"},
         )
         self.assertRedirects(ok, reverse("projects:list"))
 
     def test_logout(self):
         user = make_user()
         self.client.force_login(user)
-        self.assertRedirects(self.client.get(reverse("users:logout")), reverse("projects:list"))
+        self.assertRedirects(
+            self.client.get(reverse("users:logout")), reverse("projects:list")
+        )
         self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_change_password(self):
@@ -91,7 +104,9 @@ class AuthTests(TempMediaMixin, TestCase):
             "projects:create",
             "projects:favorites",
         ):
-            self.assertEqual(self.client.get(reverse(name)).status_code, 302, name)
+            self.assertEqual(
+                self.client.get(reverse(name)).status_code, 302, name
+            )
 
 
 class ProfileTests(TempMediaMixin, TestCase):
@@ -101,7 +116,13 @@ class ProfileTests(TempMediaMixin, TestCase):
         self.client.force_login(self.user)
 
     def post(self, **data):
-        payload = {"name": "Анна", "surname": "Иванова", "about": "", "phone": "", "github_url": ""}
+        payload = {
+            "name": "Анна",
+            "surname": "Иванова",
+            "about": "",
+            "phone": "",
+            "github_url": "",
+        }
         payload.update(data)
         return self.client.post(reverse("users:edit-profile"), payload)
 
@@ -114,18 +135,25 @@ class ProfileTests(TempMediaMixin, TestCase):
         self.assertEqual(self.post(phone="12345").status_code, 200)
 
     def test_phone_unique_across_formats(self):
-        resp = self.post(phone="89990000000")  # у другого пользователя +79990000000
+        resp = self.post(
+            phone="89990000000"
+        )  # у другого пользователя +79990000000
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "уже существует")
 
     def test_github_must_be_github(self):
-        self.assertEqual(self.post(github_url="https://example.com/x").status_code, 200)
+        self.assertEqual(
+            self.post(github_url="https://example.com/x").status_code, 200
+        )
         self.assertEqual(self.post(github_url="not a url").status_code, 200)
-        self.assertEqual(self.post(github_url="https://github.com/x").status_code, 302)
+        self.assertEqual(
+            self.post(github_url="https://github.com/x").status_code, 302
+        )
 
     def test_profile_page(self):
         self.assertContains(
-            self.client.get(reverse("users:detail", args=[self.user.pk])), "Анна Иванова"
+            self.client.get(reverse("users:detail", args=[self.user.pk])),
+            "Анна Иванова",
         )
 
 
@@ -154,13 +182,17 @@ class UserListTests(TempMediaMixin, TestCase):
 
     def test_filters(self):
         self.assertEqual(self.ids("owners-of-favorite-projects"), {self.a.pk})
-        self.assertEqual(self.ids("owners-of-participating-projects"), {self.a.pk})
+        self.assertEqual(
+            self.ids("owners-of-participating-projects"), {self.a.pk}
+        )
         self.assertEqual(self.ids("interested-in-my-projects"), {self.c.pk})
         self.assertEqual(self.ids("participants-of-my-projects"), {self.b.pk})
 
     def test_filter_ignored_for_anonymous(self):
         self.client.logout()
-        resp = self.client.get(reverse("users:list"), {"filter": "interested-in-my-projects"})
+        resp = self.client.get(
+            reverse("users:list"), {"filter": "interested-in-my-projects"}
+        )
         self.assertEqual(len(resp.context["participants"]), 4)
         self.assertIsNone(resp.context["active_filter"])
 

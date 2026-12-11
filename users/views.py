@@ -8,28 +8,15 @@ from team_finder.utils import paginate
 
 from .forms import LoginForm, ProfileForm, RegisterForm
 from .models import User
-
-USER_FILTERS = {
-    "owners-of-favorite-projects": lambda users, me: users.filter(
-        owned_projects__interested_users=me
-    ),
-    "owners-of-participating-projects": lambda users, me: users.filter(
-        owned_projects__participants=me
-    ).exclude(pk=me.pk),
-    "interested-in-my-projects": lambda users, me: users.filter(favorites__owner=me),
-    "participants-of-my-projects": lambda users, me: users.filter(
-        participated_projects__owner=me
-    ).exclude(pk=me.pk),
-}
+from .services import filter_users
 
 
 def register(request):
     if request.user.is_authenticated:
         return redirect("projects:list")
     form = RegisterForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        user = form.save()
-        login(request, user)
+    if form.is_valid():
+        login(request, form.save())
         return redirect("projects:list")
     return render(request, "users/register.html", {"form": form})
 
@@ -38,10 +25,12 @@ def login_view(request):
     if request.user.is_authenticated:
         return redirect("projects:list")
     form = LoginForm(request.POST or None, request=request)
-    if request.method == "POST" and form.is_valid():
+    if form.is_valid():
         login(request, form.user)
         target = request.GET.get("next", "")
-        if target and url_has_allowed_host_and_scheme(target, {request.get_host()}):
+        if target and url_has_allowed_host_and_scheme(
+            target, {request.get_host()}
+        ):
             return redirect(target)
         return redirect("projects:list")
     return render(request, "users/login.html", {"form": form})
@@ -56,10 +45,9 @@ def user_list(request):
     users = User.objects.order_by("id")
     active_filter = None
     if request.user.is_authenticated:
-        key = request.GET.get("filter")
-        if key in USER_FILTERS:
-            users = USER_FILTERS[key](users, request.user).distinct()
-            active_filter = key
+        users, active_filter = filter_users(
+            users, request.GET.get("filter"), request.user
+        )
     page_obj = paginate(request, users)
     return render(
         request,
@@ -68,7 +56,9 @@ def user_list(request):
             "participants": page_obj,
             "page_obj": page_obj,
             "active_filter": active_filter,
-            "query_prefix": f"filter={active_filter}&" if active_filter else "",
+            "query_prefix": (
+                f"filter={active_filter}&" if active_filter else ""
+            ),
         },
     )
 
@@ -83,17 +73,16 @@ def edit_profile(request):
     form = ProfileForm(
         request.POST or None, request.FILES or None, instance=request.user
     )
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        return redirect("users:detail", user_id=request.user.pk)
+    if form.is_valid():
+        return redirect(form.save())
     return render(request, "users/edit_profile.html", {"form": form})
 
 
 @login_required
 def change_password(request):
     form = PasswordChangeForm(request.user, request.POST or None)
-    if request.method == "POST" and form.is_valid():
+    if form.is_valid():
         user = form.save()
         update_session_auth_hash(request, user)
-        return redirect("users:detail", user_id=user.pk)
+        return redirect(user)
     return render(request, "users/change_password.html", {"form": form})
